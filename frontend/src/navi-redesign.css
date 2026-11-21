@@ -838,9 +838,9 @@ body {
   background: rgba(11, 9, 13, 0.85);
 }
 
+/* 收藏过的红心：底色不变，心变红（和 MediaCard 的 FAVORITE_RED 一致） */
 .navi-card-action.on {
-  background: rgba(240, 236, 236, 0.9);
-  color: var(--navi-play-ink);
+  color: #f2545b;
 }
 
 /* 静止态可见的两层：白条压在亮海报上看不出来，所以轨道垫深色、填充用暖橙 */

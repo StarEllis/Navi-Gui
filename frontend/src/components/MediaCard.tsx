@@ -27,6 +27,9 @@ interface MediaCardProps {
     playQueue?: PlayerQueueSource;
 }
 
+// 收藏的红心：悬停按钮和静止角标用同一个颜色。
+const FAVORITE_RED = '#f2545b';
+
 // 与 service/player/manager.go 的续播阈值一致：进度过了这条线就当看完了。
 const RESUME_PROGRESS_LIMIT = 90;
 
@@ -82,8 +85,8 @@ const MediaCard: React.FC<MediaCardProps> = ({
 
     const myRating = Number.isFinite(Number(media.my_rating)) ? Math.max(0, Number(media.my_rating)) : 0;
     const myTags: any[] = Array.isArray(media.my_tags) ? media.my_tags : [];
-    // 静止态角标：没评分也没标签的卡，海报保持完全干净
-    const showStaticBadge = myRating > 0 || myTags.length > 0;
+    // 静止态角标：没收藏、没评分也没标签的卡，海报保持完全干净
+    const showStaticBadge = media.is_favorite === true || myRating > 0 || myTags.length > 0;
     const badgeDotColor = myTags.length > 0 && categoryColors
         ? categoryColor(categoryColors, typeof myTags[0]?.category === 'string' ? myTags[0].category : '')
         : UNCATEGORIZED_DOT;
@@ -255,6 +258,9 @@ const MediaCard: React.FC<MediaCardProps> = ({
 
                 {showStaticBadge && (
                     <div className="navi-card-badge">
+                        {media.is_favorite === true && (
+                            <Heart size={11} color={FAVORITE_RED} fill={FAVORITE_RED} />
+                        )}
                         {myRating > 0 && (
                             <>
                                 <Star size={11} color="#e0a05a" fill="#e0a05a" />
