@@ -440,6 +440,100 @@ export namespace main {
 	        this.max_retries = source["max_retries"];
 	    }
 	}
+	export class BuiltinPlayerOpenResult {
+	    session: number;
+	    media_id: string;
+	    title: string;
+	    start: number;
+	    error: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new BuiltinPlayerOpenResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.session = source["session"];
+	        this.media_id = source["media_id"];
+	        this.title = source["title"];
+	        this.start = source["start"];
+	        this.error = source["error"];
+	    }
+	}
+	export class BuiltinPlayerStatus {
+	    active: boolean;
+	    session: number;
+	    media_id: string;
+	    title: string;
+	    loaded: boolean;
+	    error: string;
+	    position: number;
+	    duration: number;
+	    paused: boolean;
+	    volume: number;
+	    muted: boolean;
+	    speed: number;
+	    open_ms: number;
+	    keyframe_seeks: number;
+	    keyframe_median_ms: number;
+	    keyframe_p90_ms: number;
+	    exact_seeks: number;
+	    exact_within_1s: number;
+	    exact_last_ms: number;
+	    exact_max_ms: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new BuiltinPlayerStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.active = source["active"];
+	        this.session = source["session"];
+	        this.media_id = source["media_id"];
+	        this.title = source["title"];
+	        this.loaded = source["loaded"];
+	        this.error = source["error"];
+	        this.position = source["position"];
+	        this.duration = source["duration"];
+	        this.paused = source["paused"];
+	        this.volume = source["volume"];
+	        this.muted = source["muted"];
+	        this.speed = source["speed"];
+	        this.open_ms = source["open_ms"];
+	        this.keyframe_seeks = source["keyframe_seeks"];
+	        this.keyframe_median_ms = source["keyframe_median_ms"];
+	        this.keyframe_p90_ms = source["keyframe_p90_ms"];
+	        this.exact_seeks = source["exact_seeks"];
+	        this.exact_within_1s = source["exact_within_1s"];
+	        this.exact_last_ms = source["exact_last_ms"];
+	        this.exact_max_ms = source["exact_max_ms"];
+	    }
+	}
+	export class BuiltinPlayerTrack {
+	    id: number;
+	    type: string;
+	    title: string;
+	    lang: string;
+	    codec: string;
+	    external: boolean;
+	    selected: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new BuiltinPlayerTrack(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.type = source["type"];
+	        this.title = source["title"];
+	        this.lang = source["lang"];
+	        this.codec = source["codec"];
+	        this.external = source["external"];
+	        this.selected = source["selected"];
+	    }
+	}
 	export class DeleteLibraryResult {
 	    deleted: boolean;
 	    warning?: string;

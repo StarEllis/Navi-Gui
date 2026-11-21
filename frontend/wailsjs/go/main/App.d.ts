@@ -46,6 +46,22 @@ export function BatchRemoveTag(arg1:Array<string>,arg2:string):Promise<void>;
 
 export function BatchSetMyRating(arg1:Array<string>,arg2:number):Promise<void>;
 
+export function BuiltinPlayerClose():Promise<void>;
+
+export function BuiltinPlayerOpen(arg1:string,arg2:string):Promise<main.BuiltinPlayerOpenResult>;
+
+export function BuiltinPlayerOpenExternal():Promise<void>;
+
+export function BuiltinPlayerSeek(arg1:number,arg2:boolean):Promise<void>;
+
+export function BuiltinPlayerSet(arg1:string,arg2:string):Promise<void>;
+
+export function BuiltinPlayerSetDragging(arg1:boolean):Promise<void>;
+
+export function BuiltinPlayerStatus():Promise<main.BuiltinPlayerStatus>;
+
+export function BuiltinPlayerTracks():Promise<Array<main.BuiltinPlayerTrack>>;
+
 export function CancelLibraryScan(arg1:string):Promise<void>;
 
 export function CancelMediaResourceBackfill(arg1:string):Promise<void>;
@@ -105,6 +121,8 @@ export function GetMediaFiles(arg1:string):Promise<Array<string>>;
 export function GetMediaList(arg1:string,arg2:number,arg3:number,arg4:string,arg5:string,arg6:string,arg7:string,arg8:string):Promise<any>;
 
 export function GetMediaListFiltered(arg1:string,arg2:number,arg3:number,arg4:string,arg5:string,arg6:string,arg7:string,arg8:string,arg9:main.UserFilter):Promise<any>;
+
+export function GetMediaListIDs(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string,arg6:string,arg7:main.UserFilter):Promise<Array<string>>;
 
 export function GetMediaPreviews(arg1:string):Promise<Array<string>>;
 

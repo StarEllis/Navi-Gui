@@ -1,14 +1,15 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import RecommendationCard from './RecommendationCard';
 import type { AppMedia, RecommendationItem } from '../types/wails';
 import type { StatusKind } from '../types/status';
+import type { PlayerQueueSource } from '../utils/playerStore';
 
 interface RecommendationRailProps {
     title: string;
     subtitle?: string;
     items: RecommendationItem[];
     loading?: boolean;
-    onSelectMedia: (media: AppMedia) => void;
+    onSelectMedia: (media: AppMedia, queue?: PlayerQueueSource) => void;
     onStatus?: (message: string, kind?: StatusKind) => void;
 }
 
@@ -20,6 +21,12 @@ const RecommendationRail: React.FC<RecommendationRailProps> = ({
     onSelectMedia,
     onStatus,
 }) => {
+    // The built-in player steps through the rail in the order shown.
+    const playQueue = useMemo<PlayerQueueSource>(() => {
+        const ids = (Array.isArray(items) ? items : []).flatMap((item) => (item.media?.id ? [item.media.id] : []));
+        return { key: `recommendations|${ids.join(',')}`, load: async () => ids };
+    }, [items]);
+
     const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
         const container = event.currentTarget;
         if (container.scrollWidth <= container.clientWidth) {
@@ -60,6 +67,7 @@ const RecommendationRail: React.FC<RecommendationRailProps> = ({
                             item={item}
                             onSelectMedia={onSelectMedia}
                             onStatus={onStatus}
+                            playQueue={playQueue}
                         />
                     ))}
             </div>

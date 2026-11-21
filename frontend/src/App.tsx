@@ -37,6 +37,8 @@ import { FilterConditionBar, FilterPanel, type FilterFacets } from './components
 import LibraryModal from './components/LibraryModal';
 import LibraryEditModal from './components/LibraryEditModal';
 import MediaDetail from './components/MediaDetail';
+import InlinePlayer from './components/InlinePlayer';
+import { getPlayerState, openPlayer, subscribePlayer, type PlayerQueueSource } from './utils/playerStore';
 import {
     loadInitialLibraryState,
     mergeMediaIntoCachedMediaLists,
@@ -107,6 +109,7 @@ type FilterState = { type: string; value: string; label: string; showHeaderLabel
 type FilterReturnContext = {
     view: ViewName;
     media: any | null;
+    playQueue?: PlayerQueueSource;
     searchKeyword: string;
     filter: FilterState;
 } | null;
@@ -235,6 +238,7 @@ function App() {
     const [libraries, setLibraries] = useState<any[]>(() => initialLibraryState.libraries);
     const [currentLib, setCurrentLib] = useState<any>(() => initialLibraryState.currentLibrary);
     const [scanRequestPendingLibraryID, setScanRequestPendingLibraryID] = useState('');
+    const playerOpen = useSyncExternalStore(subscribePlayer, () => getPlayerState().open);
     const activeScan = useSyncExternalStore(
         scanProgressStore.subscribe,
         () => scanProgressStore.getSnapshot(currentLib?.id || ''),
@@ -245,6 +249,7 @@ function App() {
     const [showLibModal, setShowLibModal] = useState(false);
     const [editingLib, setEditingLib] = useState<any>(null);
     const [selectedMedia, setSelectedMedia] = useState<any>(null);
+    const [detailPlayQueue, setDetailPlayQueue] = useState<PlayerQueueSource>();
     const [statusToast, setStatusToast] = useState<StatusToast>(null);
     const [globalBackfillToast, setGlobalBackfillToast] = useState<GlobalBackfillToast>(null);
     const [mediaCount, setMediaCount] = useState(() => {
@@ -730,6 +735,13 @@ function App() {
             setLatestMediaStateUpdate(update);
         });
 
+		const unsubOpenBuiltinPlayer = EventsOn("player:open-builtin", (data: any) => {
+			const mediaID = typeof data?.media_id === 'string' ? data.media_id.trim() : '';
+			if (mediaID) {
+				openPlayer(mediaID, data?.file_path || '');
+			}
+		});
+
 		const unsubPlayerSyncWarning = EventsOn("player:sync-warning", (data: any) => {
 			const message = typeof data?.message === 'string' ? data.message.trim() : '';
 			showStatus(message || 'PotPlayer 播放已启动，但进度同步不可用', 'error', {
@@ -797,6 +809,7 @@ function App() {
             unsubMetadata();
             unsubMediaState();
 			unsubPlayerSyncWarning();
+			unsubOpenBuiltinPlayer();
             if (resetTitleTimerRef.current) {
                 window.clearTimeout(resetTitleTimerRef.current);
             }
@@ -852,6 +865,7 @@ function App() {
         setSearchKeyword(filterReturnContext.searchKeyword);
         setView(filterReturnContext.view);
         setSelectedMedia(filterReturnContext.media);
+        setDetailPlayQueue(filterReturnContext.playQueue);
         setFilterReturnContext(null);
     };
 
@@ -880,12 +894,14 @@ function App() {
         applyFilter(filter, {
             view,
             media: selectedMedia,
+            playQueue: detailPlayQueue,
             searchKeyword,
             filter: activeFilter,
         }, false);
     };
 
-    const handleSelectMedia = useCallback((media: any) => {
+    const handleSelectMedia = useCallback((media: any, queue?: PlayerQueueSource) => {
+        setDetailPlayQueue(queue);
         seedMediaDetailCache(media);
         setSelectedMedia(media);
     }, []);
@@ -1454,6 +1470,7 @@ function App() {
                             <div className="detail-overlay-shell">
                                 <MediaDetail
                                     media={selectedMedia}
+                                    playQueue={detailPlayQueue}
                                     mediaStateUpdate={latestMediaStateUpdate}
                                     libraryName={currentLib?.name || ''}
                                     onClose={() => setSelectedMedia(null)}
@@ -1528,6 +1545,8 @@ function App() {
 
             {/* 扫描进行中出现提示条时，扫描卡往上顶，而不是被整个藏掉 */}
             <ScanTaskPanel stacked={Boolean(statusToast)} libraryId={currentLib?.id || ''} />
+
+            {playerOpen && <InlinePlayer />}
         </div>
     );
 }

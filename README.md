@@ -180,6 +180,7 @@
 | `data/cache/` | 封面等图片缓存 |
 | `data/backups/` | 数据库备份 |
 | `data/ffmpeg/` | 应用内下载的 FFmpeg（如果用了自动下载） |
+| `data/mpv/libmpv-2.dll` | 内置播放器的播放核心（[mpv Windows 构建](https://github.com/shinchiro/mpv-winbuild-cmake/releases) 的 `mpv-dev-x86_64-*.7z` 里那个 DLL）。没有它时，关闭「使用外部播放器」会退回系统默认播放器 |
 | `data/logs/` | `navi.log` 等日志（超过 20 MB 会轮换） |
 | `data/app.yaml` | 可选，手动指定 FFmpeg 路径 |
 

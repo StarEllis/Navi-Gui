@@ -62,6 +62,10 @@ func main() {
 		Windows: &windows.Options{
 			Theme:                             windows.Dark,
 			DisableFramelessWindowDecorations: false,
+			// 不要窗口自己的实色底层：内置播放器把 WebView 设透明时，
+			// 下面的 mpv 视频窗口才能透出来。平时 WebView 不透明，外观不变。
+			WindowIsTranslucent: true,
+			BackdropType:        windows.None,
 			// 便携版：WebView2 的 localStorage / 缓存跟数据一起放 exe 同目录，
 			// 不再落在 %APPDATA%\Navi.exe（那份按 exe 文件名建，dev 和打包版会串）。
 			WebviewUserDataPath: config.DataPath("webview2"),

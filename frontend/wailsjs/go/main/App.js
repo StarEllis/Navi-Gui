@@ -82,6 +82,38 @@ export function BatchSetMyRating(arg1, arg2) {
   return window['go']['main']['App']['BatchSetMyRating'](arg1, arg2);
 }
 
+export function BuiltinPlayerClose() {
+  return window['go']['main']['App']['BuiltinPlayerClose']();
+}
+
+export function BuiltinPlayerOpen(arg1, arg2) {
+  return window['go']['main']['App']['BuiltinPlayerOpen'](arg1, arg2);
+}
+
+export function BuiltinPlayerOpenExternal() {
+  return window['go']['main']['App']['BuiltinPlayerOpenExternal']();
+}
+
+export function BuiltinPlayerSeek(arg1, arg2) {
+  return window['go']['main']['App']['BuiltinPlayerSeek'](arg1, arg2);
+}
+
+export function BuiltinPlayerSet(arg1, arg2) {
+  return window['go']['main']['App']['BuiltinPlayerSet'](arg1, arg2);
+}
+
+export function BuiltinPlayerSetDragging(arg1) {
+  return window['go']['main']['App']['BuiltinPlayerSetDragging'](arg1);
+}
+
+export function BuiltinPlayerStatus() {
+  return window['go']['main']['App']['BuiltinPlayerStatus']();
+}
+
+export function BuiltinPlayerTracks() {
+  return window['go']['main']['App']['BuiltinPlayerTracks']();
+}
+
 export function CancelLibraryScan(arg1) {
   return window['go']['main']['App']['CancelLibraryScan'](arg1);
 }
@@ -200,6 +232,10 @@ export function GetMediaList(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8) {
 
 export function GetMediaListFiltered(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9) {
   return window['go']['main']['App']['GetMediaListFiltered'](arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9);
+}
+
+export function GetMediaListIDs(arg1, arg2, arg3, arg4, arg5, arg6, arg7) {
+  return window['go']['main']['App']['GetMediaListIDs'](arg1, arg2, arg3, arg4, arg5, arg6, arg7);
 }
 
 export function GetMediaPreviews(arg1) {

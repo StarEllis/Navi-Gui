@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { EyeOff, HeartOff } from 'lucide-react';
-import { GetMediaListFiltered } from "../../wailsjs/go/main/App";
+import { GetMediaListFiltered, GetMediaListIDs } from "../../wailsjs/go/main/App";
 import MediaCard from './MediaCard';
 import TagPicker from './TagPicker';
 import StarRating from './StarRating';
@@ -33,6 +33,7 @@ import {
 import { BatchSetMyRating } from "../../wailsjs/go/main/App";
 import { Tag, X } from 'lucide-react';
 import type { StatusKind } from '../types/status';
+import { getLastPlayerExit, subscribePlayer, type PlayerQueueSource } from '../utils/playerStore';
 
 interface MediaGridProps {
     libraryId: string;
@@ -44,7 +45,7 @@ interface MediaGridProps {
     filter?: { type: string; value: string; label: string } | null;
     userFilter?: UserFilter;
     onClearUserFilter?: () => void;
-    onSelectMedia: (media: any) => void;
+    onSelectMedia: (media: any, queue?: PlayerQueueSource) => void;
     onCountChange?: (count: number) => void;
     onQuickPlayStatus?: (message: string, kind?: StatusKind) => void;
     onMediaChange?: (media: any) => void;
@@ -205,6 +206,16 @@ const MediaGrid: React.FC<MediaGridProps> = ({
         filterValue,
         userFilter: serializedUserFilter,
     }), [filterType, filterValue, libraryId, normalizedKeyword, serializedUserFilter, sortField, sortOrder]);
+
+    // The built-in player steps through this list in the same order as the wall.
+    const playQueueKey = `${queryKey}|${serializedUserFilter}`;
+    const playQueue = useMemo<PlayerQueueSource>(() => ({
+        key: playQueueKey,
+        load: () => GetMediaListIDs(
+            libraryId, sortField, sortOrder, normalizedKeyword, filterType, filterValue,
+            userFilter as any,
+        ),
+    }), [filterType, filterValue, libraryId, normalizedKeyword, playQueueKey, sortField, sortOrder, userFilter]);
 
     const beginRequestGeneration = useCallback(() => {
         const generation = requestGateRef.current.next();
@@ -401,6 +412,30 @@ const MediaGrid: React.FC<MediaGridProps> = ({
     );
     visiblePagesRef.current = visiblePages;
 
+    // Leaving the built-in player: bring the last film watched into view.
+    const lastPlayerExit = useSyncExternalStore(subscribePlayer, getLastPlayerExit);
+    const handledPlayerExitRef = useRef(lastPlayerExit?.version || 0);
+    useEffect(() => {
+        const container = containerRef.current;
+        if (!lastPlayerExit || lastPlayerExit.version <= handledPlayerExitRef.current) {
+            return;
+        }
+        handledPlayerExitRef.current = lastPlayerExit.version;
+        if (lastPlayerExit.queueKey !== playQueueKey || !container) {
+            return;
+        }
+        const index = lastPlayerExit.queue.indexOf(lastPlayerExit.mediaId);
+        if (index < 0) {
+            return;
+        }
+        const rowTop = Math.floor(index / Math.max(1, layout.columns)) * rowHeight;
+        const viewTop = container.scrollTop;
+        if (rowTop >= viewTop && rowTop + rowHeight <= viewTop + container.clientHeight) {
+            return;
+        }
+        container.scrollTop = Math.max(0, rowTop - (container.clientHeight - rowHeight) / 2);
+    }, [lastPlayerExit]);
+
     useEffect(() => {
         if (effectiveTotal <= 0 || showingStaleResults) {
             return;
@@ -494,8 +529,8 @@ const MediaGrid: React.FC<MediaGridProps> = ({
     const handleSelectMedia = useCallback((media: any) => {
         seedMediaDetailCache(media);
         onScrollPositionChangeRef.current?.(latestScrollTopRef.current);
-        onSelectMedia(media);
-    }, [onSelectMedia]);
+        onSelectMedia(media, playQueue);
+    }, [onSelectMedia, playQueue]);
     const handlePrefetchMedia = useCallback((media: any) => {
         seedMediaDetailCache(media);
         prefetchMediaDetailCacheEntry(media.id);
@@ -674,6 +709,7 @@ const MediaGrid: React.FC<MediaGridProps> = ({
                                     onToggleSelect={handleToggleSelect}
                                     onOpenTagPicker={handleOpenTagPicker}
                                     tagging={media.id === taggingMediaID}
+                                    playQueue={playQueue}
                                 />
                             ) : (
                                 <div key={`placeholder-${index}`} className="navi-card navi-card-placeholder" aria-hidden="true">

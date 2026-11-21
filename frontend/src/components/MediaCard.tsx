@@ -8,6 +8,7 @@ import { areMediaCardMediaPropsEqual, shouldOpenMediaFromCardKey } from '../util
 import { markComponentRender } from '../utils/performanceDiagnostics';
 import { formatPlaybackTime, getMediaProgressPercent } from '../utils/mediaPlaybackState';
 import type { StatusKind } from '../types/status';
+import { registerPlayerQueue, type PlayerQueueSource } from '../utils/playerStore';
 
 interface MediaCardProps {
     media: any;
@@ -22,6 +23,8 @@ interface MediaCardProps {
     onToggleSelect?: (mediaId: string) => void;
     onOpenTagPicker?: (media: any, anchor: HTMLElement) => void;
     tagging?: boolean;
+    // The list this card belongs to, for the built-in player's previous / next.
+    playQueue?: PlayerQueueSource;
 }
 
 // 与 service/player/manager.go 的续播阈值一致：进度过了这条线就当看完了。
@@ -50,6 +53,7 @@ const MediaCard: React.FC<MediaCardProps> = ({
     onToggleSelect,
     onOpenTagPicker,
     tagging = false,
+    playQueue,
 }) => {
     markComponentRender('MediaCard');
     const coverUrl = useMemo(() => (
@@ -99,6 +103,7 @@ const MediaCard: React.FC<MediaCardProps> = ({
 
         try {
             onQuickPlayStatus?.(`正在启动播放器：${targetPath.split(/[\\/]/).pop()}`, 'play');
+            registerPlayerQueue(media.id, playQueue);
             await PlayMedia(media.id, targetPath);
         } catch (error) {
             console.error(error);
@@ -308,4 +313,5 @@ export default React.memo(MediaCard, (prev, next) => (
     && prev.onToggleSelect === next.onToggleSelect
     && prev.onOpenTagPicker === next.onOpenTagPicker
     && prev.tagging === next.tagging
+    && prev.playQueue === next.playQueue
 ));

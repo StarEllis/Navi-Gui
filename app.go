@@ -58,6 +58,8 @@ type App struct {
 	desktop            *desktopIntegration
 	eventHub           *service.WSHub
 	playback           *player.PlaybackSessionManager
+	builtinPlayerMu    sync.Mutex
+	builtinPlayer      *builtinPlayer
 	scanMu             sync.Mutex
 	scanningLib        map[string]bool
 	activeScans        map[string]*scanTask
@@ -1351,6 +1353,37 @@ func (a *App) GetMediaListFiltered(libraryID string, page, size int, sortBy, sor
 		a.backfillMediaFileCreatedAt(libraryID)
 	}
 
+	orderedQuery := query.Order(mediaListOrderClause(sortBy, sortOrder)).Order("media.id ASC").Offset((page - 1) * size).Limit(size)
+
+	err := orderedQuery.Find(&media).Error
+	if err == nil {
+		a.hydrateMediaSliceStates(media)
+		a.hydrateMediaSliceSearchText(media)
+	}
+	return map[string]interface{}{
+		"items":     media,
+		"total":     total,
+		"page":      page,
+		"page_size": size,
+	}, err
+}
+
+// GetMediaListIDs 返回与 GetMediaListFiltered 相同条件、相同顺序的全部影片 ID，
+// 内置播放器用它跨分页切上一部 / 下一部。
+func (a *App) GetMediaListIDs(libraryID string, sortBy, sortOrder, keyword string, filterType, filterValue string, uf UserFilter) ([]string, error) {
+	if err := a.waitForStartup(); err != nil {
+		return nil, err
+	}
+	if a.db == nil {
+		return nil, errors.New("application database is not initialized")
+	}
+	query := a.applyUserFilter(a.buildMediaQuery(libraryID, sortBy, keyword, filterType, filterValue), uf)
+	ids := []string{}
+	err := query.Order(mediaListOrderClause(sortBy, sortOrder)).Order("media.id ASC").Pluck("media.id", &ids).Error
+	return ids, err
+}
+
+func mediaListOrderClause(sortBy, sortOrder string) string {
 	sortField := "COALESCE(media.library_added_at, media.file_created_at, media.file_mod_time, media.created_at)"
 	switch sortBy {
 	case "release_date":
@@ -1378,21 +1411,7 @@ func (a *App) GetMediaListFiltered(libraryID string, page, size int, sortBy, sor
 	if strings.ToLower(sortOrder) == "asc" {
 		dir = "ASC"
 	}
-	sortStr := sortField + " " + dir
-
-	orderedQuery := query.Order(sortStr).Order("media.id ASC").Offset((page - 1) * size).Limit(size)
-
-	err := orderedQuery.Find(&media).Error
-	if err == nil {
-		a.hydrateMediaSliceStates(media)
-		a.hydrateMediaSliceSearchText(media)
-	}
-	return map[string]interface{}{
-		"items":     media,
-		"total":     total,
-		"page":      page,
-		"page_size": size,
-	}, err
+	return sortField + " " + dir
 }
 
 type mediaFileTimeBackfillRow struct {
@@ -3285,6 +3304,31 @@ func (s playbackEventSink) MediaStateUpdated(event player.StateEvent) {
 	})
 }
 
+// resolvePlaybackPath only repairs the library's primary file. A missing
+// explicitly selected alternate must never silently play a different version.
+func (a *App) resolvePlaybackPath(media *model.Media, requested string) (string, error) {
+	path := strings.TrimSpace(requested)
+	if path == "" {
+		path = strings.TrimSpace(media.FilePath)
+	}
+	if path == "" {
+		return "", errors.New("empty file path")
+	}
+	if mediaFileExists(path) {
+		return path, nil
+	}
+	if model.NormalizePathKey(path) == model.NormalizePathKey(media.FilePath) {
+		repaired, err := a.repairMissingMediaFilePath(media)
+		if err != nil {
+			return path, fmt.Errorf("repair missing media file path: %w", err)
+		}
+		if repaired {
+			return media.FilePath, nil
+		}
+	}
+	return path, fmt.Errorf("找不到影片文件：%s", path)
+}
+
 // PlayMedia starts playback and tracks progress against the stable media ID.
 func (a *App) PlayMedia(mediaID string, filePath string) error {
 	return a.playMedia(mediaID, filePath, nil)
@@ -3299,23 +3343,17 @@ func (a *App) playMedia(mediaID string, filePath string, startPosition *time.Dur
 	if err != nil {
 		return err
 	}
-	targetPath := strings.TrimSpace(filePath)
-	if targetPath == "" {
-		targetPath = strings.TrimSpace(media.FilePath)
-	}
 	totalStart := time.Now()
-	if targetPath == "" {
-		return fmt.Errorf("empty file path")
+	targetPath, err := a.resolvePlaybackPath(media, filePath)
+	if err != nil {
+		return err
 	}
-	if !mediaFileExists(targetPath) {
-		if repaired, repairErr := a.repairMissingMediaFilePath(media); repairErr != nil {
-			return fmt.Errorf("repair missing media file path: %w", repairErr)
-		} else if repaired {
-			targetPath = media.FilePath
-		}
-	}
-	if !mediaFileExists(targetPath) {
-		return fmt.Errorf("media file does not exist: %s", targetPath)
+	if a.builtinPlaybackEnabled() && a.eventHub != nil {
+		// 内置播放器由前端打开（它知道当前列表，用来切上一部 / 下一部）；
+		// 续播位置在 BuiltinPlayerOpen 里读，RestartMedia 已经先清零了。
+		a.eventHub.BroadcastEvent(eventPlayerOpenBuiltin, map[string]string{"media_id": media.ID, "file_path": targetPath})
+		appendPlayLatencyLog("OK_BUILTIN path=%q media=%q total=%s", targetPath, media.ID, time.Since(totalStart))
+		return nil
 	}
 	if a.playback != nil {
 		settings, _ := a.GetDesktopSettings()

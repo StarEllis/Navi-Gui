@@ -102,6 +102,12 @@ func (a *App) shutdown(_ context.Context) {
 		}
 		a.scanMu.Unlock()
 
+		a.builtinPlayerMu.Lock()
+		if a.builtinPlayer != nil {
+			a.builtinPlayer.Destroy()
+		}
+		a.builtinPlayerMu.Unlock()
+
 		shutdownTimeout := a.shutdownTimeout
 		if shutdownTimeout <= 0 {
 			shutdownTimeout = 8 * time.Second

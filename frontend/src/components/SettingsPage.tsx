@@ -21,7 +21,7 @@ const TEXT = {
     tray: '最小化到托盘',
     trayDesc: '关闭主窗口时保留在系统托盘中。',
     externalPlayer: '使用外部播放器',
-    externalPlayerDesc: '播放视频时优先使用你指定的本地播放器。',
+    externalPlayerDesc: '开启后用你指定的播放器（如 PotPlayer）打开；关闭时直接在 Navi 里播放。',
     externalPlayerName: '播放器程序',
     externalPlayerHint: '未选择时，将使用系统默认播放器打开。',
     chooseProgram: '选择程序',

@@ -5,14 +5,16 @@ import { formatError, toLocalAssetUrl } from '../utils/media';
 import type { AppMedia, RecommendationItem } from '../types/wails';
 import type { StatusKind } from '../types/status';
 import { getMediaProgressPercent } from '../utils/mediaPlaybackState';
+import { registerPlayerQueue, type PlayerQueueSource } from '../utils/playerStore';
 
 interface RecommendationCardProps {
     item: RecommendationItem;
-    onSelectMedia: (media: AppMedia) => void;
+    onSelectMedia: (media: AppMedia, queue?: PlayerQueueSource) => void;
     onStatus?: (message: string, kind?: StatusKind) => void;
+    playQueue?: PlayerQueueSource;
 }
 
-const RecommendationCard: React.FC<RecommendationCardProps> = ({ item, onSelectMedia, onStatus }) => {
+const RecommendationCard: React.FC<RecommendationCardProps> = ({ item, onSelectMedia, onStatus, playQueue }) => {
     const media = item.media;
     const posterPath = typeof media?.poster_path === 'string' && media.poster_path.trim()
         ? media.poster_path.trim()
@@ -33,6 +35,7 @@ const RecommendationCard: React.FC<RecommendationCardProps> = ({ item, onSelectM
 
         try {
             onStatus?.(`正在启动播放器：${targetPath.split(/[\\/]/).pop()}`, 'play');
+            registerPlayerQueue(media.id, playQueue);
             await PlayMedia(media.id, targetPath);
         } catch (error) {
             console.error(error);
@@ -41,7 +44,7 @@ const RecommendationCard: React.FC<RecommendationCardProps> = ({ item, onSelectM
     };
 
     const handleOpenDetail = () => {
-        onSelectMedia(media);
+        onSelectMedia(media, playQueue);
     };
 
     const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {

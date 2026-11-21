@@ -84,14 +84,17 @@ import {
     type MediaStateUpdate,
 } from '../utils/mediaPlaybackState';
 
+import { registerPlayerQueue, type PlayerQueueSource } from '../utils/playerStore';
+
 interface MediaDetailProps {
+    playQueue?: PlayerQueueSource;
     media: AppMedia;
     mediaStateUpdate?: MediaStateUpdate | null;
     libraryName?: string;
     onClose: () => void;
     onStatus?: (message: string, kind?: StatusKind) => void;
     onSelectLibrary?: () => void;
-    onSelectMedia: (media: AppMedia) => void;
+    onSelectMedia: (media: AppMedia, queue?: PlayerQueueSource) => void;
     onSelectFilter: (filter: MediaFilter) => void;
     onMediaChange?: (media: AppMedia) => void;
     onMediaDelete?: (mediaID: string) => void;
@@ -440,6 +443,7 @@ const applyKnownMediaStatesToRecommendations = (
 
 const MediaDetail: React.FC<MediaDetailProps> = ({
     media,
+    playQueue,
     mediaStateUpdate,
     libraryName,
     onClose,
@@ -876,7 +880,9 @@ const MediaDetail: React.FC<MediaDetailProps> = ({
                 setFiles(nextEntry.files);
                 setPreviews(nextEntry.previews);
                 setTrailer(nextEntry.trailer);
-                setCurrFilePath((resolvedDetail?.file_path || nextEntry.files[0] || media.file_path || '').trim());
+                setCurrFilePath((current) => nextEntry.files.includes(current)
+                    ? current
+                    : (resolvedDetail?.file_path || nextEntry.files[0] || media.file_path || '').trim());
                 onMediaChange?.(resolvedDetail);
             } catch (error) {
                 console.error(error);
@@ -1044,6 +1050,7 @@ const MediaDetail: React.FC<MediaDetailProps> = ({
 
         try {
             showMsg(`正在启动播放器：${targetPath.split(/[\\/]/).pop()}`, 'play');
+            registerPlayerQueue(detail.id, playQueue);
             await PlayMedia(detail.id, targetPath);
             await refreshDetail();
         } catch (error) {
@@ -1061,6 +1068,7 @@ const MediaDetail: React.FC<MediaDetailProps> = ({
 
         try {
             showMsg(`正在从头播放：${targetPath.split(/[\\/]/).pop()}`, 'play');
+            registerPlayerQueue(detail.id, playQueue);
             await RestartMedia(detail.id, targetPath);
             setDetail((currentDetail) => {
                 const nextDetail = {
