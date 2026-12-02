@@ -47,6 +47,15 @@ html.inline-player-open #root {
 
 /* ---- top bar ---- */
 
+/* Drag the window by the top bar (not in fullscreen); its buttons stay clickable. */
+.inline-player:not(.fullscreen) .inline-player-top {
+    --wails-draggable: drag;
+}
+
+.inline-player-top button {
+    --wails-draggable: no-drag;
+}
+
 .inline-player-top {
     display: flex;
     align-items: center;

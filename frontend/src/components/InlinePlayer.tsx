@@ -26,7 +26,7 @@ import {
     GetMediaDetail,
 } from '../../wailsjs/go/main/App';
 import type { main } from '../../wailsjs/go/models';
-import { WindowFullscreen, WindowUnfullscreen } from '../../wailsjs/runtime/runtime';
+import { WindowFullscreen, WindowToggleMaximise, WindowUnfullscreen } from '../../wailsjs/runtime/runtime';
 import { formatPlaybackTime } from '../utils/mediaPlaybackState';
 import { formatError, formatMediaMeta, toLocalAssetUrl } from '../utils/media';
 import { closePlayer, getPlayerState, setPlayerMedia, subscribePlayer } from '../utils/playerStore';
@@ -474,10 +474,19 @@ const InlinePlayer: React.FC = () => {
 
     return createPortal(
         <div
-            className={`inline-player ${showControls ? '' : 'controls-hidden'}`.trim()}
+            className={`inline-player ${showControls ? '' : 'controls-hidden'} ${fullscreen ? 'fullscreen' : ''}`.trim()}
             onMouseMove={revealControls}
         >
-            <div className="inline-player-top">
+            <div
+                className="inline-player-top"
+                // The library's title bar is hidden while playing, so this bar moves the
+                // frameless window instead (see --wails-draggable in the CSS).
+                onDoubleClick={(event) => {
+                    if (!fullscreenRef.current && !(event.target as HTMLElement).closest('button')) {
+                        WindowToggleMaximise();
+                    }
+                }}
+            >
                 <button type="button" className="inline-player-icon" onClick={() => closePlayer()} title="返回片库 (Esc)" aria-label="返回片库">
                     <ChevronLeft size={22} />
                 </button>
