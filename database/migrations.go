@@ -140,6 +140,15 @@ func DefaultMigrations() []Migration {
 				return MigrationStats{}, nil
 			},
 		},
+		{
+			Version: 13,
+			Name:    "media_library_added_order_index",
+			Apply: func(tx *gorm.DB) (MigrationStats, error) {
+				return nil, tx.Exec(`CREATE INDEX idx_media_library_added_order ON media (
+					library_id, COALESCE(library_added_at, file_created_at, file_mod_time, created_at) DESC, id ASC
+				) WHERE deleted_at IS NULL`).Error
+			},
+		},
 	}
 }
 

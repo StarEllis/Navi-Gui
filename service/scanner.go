@@ -286,7 +286,6 @@ func NewScannerService(mediaRepo *repository.MediaRepo, seriesRepo *repository.S
 		metadataStopDone:     make(chan struct{}),
 		thumbnailService:     NewThumbnailService(cfg, logger),
 		sidecarCache:         make(map[string]directorySidecarCacheEntry),
-		walkFileTree:         filepath.Walk,
 		statFile:             os.Stat,
 		readDir:              os.ReadDir,
 		readFile:             os.ReadFile,
@@ -904,6 +903,16 @@ func (s *ScannerService) walk(root string, walkFn filepath.WalkFunc) error {
 		return s.walkFileTree(root, walkFn)
 	}
 	return filepath.Walk(root, walkFn)
+}
+
+func (s *ScannerService) walkMovieDir(root string, visit fs.WalkDirFunc) error {
+	if s.walkFileTree == nil {
+		return filepath.WalkDir(root, visit)
+	}
+	// Overwrite scans replay the prepared snapshot without touching the filesystem.
+	return s.walkFileTree(root, func(path string, info os.FileInfo, err error) error {
+		return visit(path, fs.FileInfoToDirEntry(info), err)
+	})
 }
 
 func (s *ScannerService) stat(path string) (os.FileInfo, error) {
@@ -5596,7 +5605,7 @@ func (s *ScannerService) listMovieEntriesWithWalk(library *model.Library, result
 			continue
 		}
 
-		err := s.walk(rootPath, func(path string, info os.FileInfo, walkErr error) error {
+		err := s.walkMovieDir(rootPath, func(path string, entry fs.DirEntry, walkErr error) error {
 			if err := s.checkScanCanceled(); err != nil {
 				return err
 			}
@@ -5604,7 +5613,7 @@ func (s *ScannerService) listMovieEntriesWithWalk(library *model.Library, result
 				s.logger.Warnf("visit file failed: %s, err=%v", path, walkErr)
 				return walkErr
 			}
-			if info.IsDir() {
+			if entry.IsDir() {
 				if extrasExcludeDirs[strings.ToLower(filepath.Base(path))] {
 					return filepath.SkipDir
 				}
@@ -5612,8 +5621,12 @@ func (s *ScannerService) listMovieEntriesWithWalk(library *model.Library, result
 			}
 
 			ext := strings.ToLower(filepath.Ext(path))
-			if !supportedExts[ext] {
+			if !supportedExts[ext] || isExtrasPath(path) || isExtrasFile(entry.Name()) {
 				return nil
+			}
+			info, err := entry.Info()
+			if err != nil {
+				return err
 			}
 			if library.EnableFileFilter && library.MinFileSize > 0 {
 				minBytes := int64(library.MinFileSize) * 1024 * 1024
@@ -5621,10 +5634,6 @@ func (s *ScannerService) listMovieEntriesWithWalk(library *model.Library, result
 					return nil
 				}
 			}
-			if isExtrasPath(path) || isExtrasFile(filepath.Base(path)) {
-				return nil
-			}
-
 			normalizedPath := normalizeMediaPath(path)
 			if seen[normalizedPath] {
 				return nil
