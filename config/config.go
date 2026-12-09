@@ -3,7 +3,9 @@ package config
 import (
 	"bufio"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 )
@@ -73,6 +75,19 @@ func resolveBinaryPath(envKey string, yamlKey string, fallbackPath string, fallb
 		return fallbackPath
 	}
 
+	// 从 Finder 启动的 Mac App 拿不到终端里的 PATH，Homebrew 装的找不到，
+	// 所以 PATH 里没有时再看一眼 Homebrew 的默认目录。
+	if runtime.GOOS != "windows" {
+		if _, err := exec.LookPath(fallbackName); err != nil {
+			for _, dir := range []string{"/opt/homebrew/bin", "/usr/local/bin"} {
+				candidate := filepath.Join(dir, fallbackName)
+				if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+					return candidate
+				}
+			}
+		}
+	}
+
 	return fallbackName
 }
 
@@ -81,7 +96,10 @@ func FFmpegDir() string { return DataPath("ffmpeg") }
 
 // BundledBinaryPath 返回自带的可执行文件路径，没下载过则返回空串。
 func BundledBinaryPath(name string) string {
-	candidate := filepath.Join(FFmpegDir(), name+".exe")
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	candidate := filepath.Join(FFmpegDir(), name)
 	if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
 		return candidate
 	}

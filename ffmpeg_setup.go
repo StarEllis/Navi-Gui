@@ -105,7 +105,10 @@ func (a *App) GetFFmpegStatus() FFmpegStatus {
 
 // DownloadFFmpeg 下载并解压精简版 FFmpeg，进度走事件推送。
 func (a *App) DownloadFFmpeg() error {
-	if runtime.GOOS != "windows" || runtime.GOARCH != "amd64" {
+	if runtime.GOOS != "windows" {
+		return fmt.Errorf("这里不能自动下载 FFmpeg。请打开“终端”运行 brew install ffmpeg 安装，装好后重启 Navi")
+	}
+	if runtime.GOARCH != "amd64" {
 		return fmt.Errorf("自动下载只支持 64 位 Windows，请手动安装 FFmpeg")
 	}
 	if !ffmpegDownloading.CompareAndSwap(false, true) {

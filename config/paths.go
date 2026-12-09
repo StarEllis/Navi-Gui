@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 )
@@ -25,6 +26,16 @@ func AppDir() string {
 		if custom := strings.TrimSpace(os.Getenv("NAVI_DATA_DIR")); custom != "" {
 			if absolutePath, err := filepath.Abs(custom); err == nil {
 				appDirPath = absolutePath
+				return
+			}
+		}
+
+		// Mac 上 exe 在 Navi.app 包里，未签名的 App 还会被系统挪到只读位置运行，
+		// 所以数据放到 ~/Library/Application Support/Navi。
+		if runtime.GOOS == "darwin" {
+			if configDir, err := os.UserConfigDir(); err == nil {
+				appDirPath = filepath.Join(configDir, "Navi")
+				_ = os.MkdirAll(appDirPath, 0o755)
 				return
 			}
 		}
