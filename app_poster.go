@@ -39,6 +39,7 @@ var posterWatermarkAssetPaths = map[string]string{
 	"wuma":  "resources/Img/wuma.png",
 	"umr":   "resources/Img/umr.png",
 	"leak":  "resources/Img/leak.png",
+	"ltx":   "resources/Img/ltx.png",
 	"4k":    "resources/Img/4k.png",
 	"8k":    "resources/Img/8k.png",
 }
@@ -156,6 +157,27 @@ func (a *App) SaveMediaPoster(request SaveMediaPosterRequest) (*model.Media, err
 		}
 	}
 
+	// 刮削时生成的 -thumb（横版整张封面，带同样的角标）跟着换：用整张新图、不裁切，
+	// 角标和海报一致。只更新已有的 thumb；第一次改时先备份，恢复原图时一起恢复。
+	thumbPath := posterThumbPath(media.FilePath)
+	var thumbImage image.Image
+	if regularFileExists(thumbPath) {
+		thumbImage, err = applyPosterWatermarks(sourceImage, config)
+		if err != nil {
+			return nil, err
+		}
+		if backup := posterThumbOriginalPath(media.FilePath); !regularFileExists(backup) {
+			if err := copyFileAtomically(thumbPath, backup); err != nil {
+				return nil, fmt.Errorf("备份刮削 thumb 失败: %w", err)
+			}
+		}
+	}
+	thumbSnapshot, thumbExisted, err := snapshotFile(thumbPath)
+	if err != nil {
+		return nil, err
+	}
+	defer removeSnapshot(thumbSnapshot)
+
 	targetSnapshot, targetExisted, err := snapshotFile(targetPath)
 	if err != nil {
 		return nil, err
@@ -175,10 +197,18 @@ func (a *App) SaveMediaPoster(request SaveMediaPosterRequest) (*model.Media, err
 		_ = restoreSnapshot(sourcePath, sourceSnapshot, sourceExisted)
 		return nil, fmt.Errorf("保存封面失败: %w", err)
 	}
+	if thumbImage != nil {
+		if err := writeJPEG444Atomically(thumbPath, thumbImage); err != nil {
+			_ = restoreSnapshot(targetPath, targetSnapshot, targetExisted)
+			_ = restoreSnapshot(sourcePath, sourceSnapshot, sourceExisted)
+			return nil, fmt.Errorf("保存 thumb 失败: %w", err)
+		}
+	}
 	configJSON, err := json.Marshal(config)
 	if err != nil {
 		_ = restoreSnapshot(targetPath, targetSnapshot, targetExisted)
 		_ = restoreSnapshot(sourcePath, sourceSnapshot, sourceExisted)
+		_ = restoreSnapshot(thumbPath, thumbSnapshot, thumbExisted)
 		return nil, err
 	}
 	if err := a.repos.Media.UpdateFields(media.ID, map[string]interface{}{
@@ -188,6 +218,7 @@ func (a *App) SaveMediaPoster(request SaveMediaPosterRequest) (*model.Media, err
 	}); err != nil {
 		_ = restoreSnapshot(targetPath, targetSnapshot, targetExisted)
 		_ = restoreSnapshot(sourcePath, sourceSnapshot, sourceExisted)
+		_ = restoreSnapshot(thumbPath, thumbSnapshot, thumbExisted)
 		return nil, fmt.Errorf("更新封面记录失败: %w", err)
 	}
 	if a.logger != nil {
@@ -229,6 +260,12 @@ func (a *App) RestoreMediaPoster(mediaID string) (*model.Media, error) {
 		_ = os.Remove(manualPosterPath)
 	}
 	_ = os.Remove(posterEditorSourcePath(media.FilePath))
+	if thumbBackup := posterThumbOriginalPath(media.FilePath); regularFileExists(thumbBackup) {
+		if err := copyFileAtomically(thumbBackup, posterThumbPath(media.FilePath)); err != nil {
+			return nil, fmt.Errorf("恢复刮削 thumb 失败: %w", err)
+		}
+		_ = os.Remove(thumbBackup)
+	}
 	return a.GetMediaDetail(media.ID)
 }
 
@@ -354,7 +391,7 @@ func posterWatermarkDrawSize(posterHeight, markSize, assetWidth, assetHeight int
 }
 
 func normalizePosterWatermarkConfig(config PosterWatermarkConfig) PosterWatermarkConfig {
-	validType := map[string]bool{"": true, "youma": true, "wuma": true, "umr": true, "leak": true}
+	validType := map[string]bool{"": true, "youma": true, "wuma": true, "umr": true, "leak": true, "ltx": true}
 	validQuality := map[string]bool{"": true, "4k": true, "8k": true}
 	validCorner := map[string]bool{"top_left": true, "top_right": true, "bottom_right": true, "bottom_left": true}
 	config.TypeMark = strings.ToLower(strings.TrimSpace(config.TypeMark))
@@ -494,6 +531,23 @@ func posterEditorSourcePath(mediaPath string) string {
 		return ""
 	}
 	return strings.TrimSuffix(target, filepath.Ext(target)) + ".source.png"
+}
+
+// posterThumbPath 是刮削器和 -poster 放在一起的横版 -thumb.jpg。
+func posterThumbPath(mediaPath string) string {
+	target, err := posterOutputPath(mediaPath)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSuffix(target, "-poster.jpg") + "-thumb.jpg"
+}
+
+func posterThumbOriginalPath(mediaPath string) string {
+	thumb := posterThumbPath(mediaPath)
+	if thumb == "" {
+		return ""
+	}
+	return strings.TrimSuffix(thumb, ".jpg") + ".original.jpg"
 }
 
 func posterOriginalBackupPath(mediaPath, posterPath string) string {

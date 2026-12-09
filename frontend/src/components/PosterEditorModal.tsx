@@ -77,6 +77,7 @@ const TYPE_OPTIONS = [
     { id: 'wuma', label: '无码', ratio: PILL_RATIO },
     { id: 'umr', label: '破解', ratio: PILL_RATIO },
     { id: 'leak', label: '流出', ratio: PILL_RATIO },
+    { id: 'ltx', label: 'LTX', ratio: PILL_RATIO },
 ];
 
 const QUALITY_OPTIONS = [
