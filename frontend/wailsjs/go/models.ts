@@ -708,6 +708,22 @@ export namespace main {
 		    return a;
 		}
 	}
+	export class MediaPart {
+	    id: string;
+	    file_path: string;
+	    order: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new MediaPart(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.file_path = source["file_path"];
+	        this.order = source["order"];
+	    }
+	}
 	export class MediaResourceBackfillPlan {
 	    media_id: string;
 	    code: string;

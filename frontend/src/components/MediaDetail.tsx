@@ -9,6 +9,7 @@ import {
     CancelMediaResourceBackfill,
     GetDetailRecommendations,
     GetMediaDetail,
+    GetMediaParts,
     GetNFOEditorData,
     OpenMediaFolder,
     PlayMedia,
@@ -477,6 +478,8 @@ const MediaDetail: React.FC<MediaDetailProps> = ({
     const [recommendations, setRecommendations] = useState<RecommendationGroups>(emptyRecommendations);
     const [recommendationLoading, setRecommendationLoading] = useState(false);
     const [currFilePath, setCurrFilePath] = useState(media.file_path || '');
+    // 分段片（-1/-2、cd1/cd2…）的各段各是一条影片记录；海报墙只显示第 1 段
+    const [parts, setParts] = useState<{ id: string; file_path: string; order: number }[]>([]);
     const [showFileMenu, setShowFileMenu] = useState(false);
     const [showNFOEditor, setShowNFOEditor] = useState(false);
     const [nfoEditorData, setNfoEditorData] = useState<NFOEditorDraft | null>(null);
@@ -812,6 +815,21 @@ const MediaDetail: React.FC<MediaDetailProps> = ({
 
     useEffect(() => {
         let active = true;
+        setParts([]);
+        GetMediaParts(media.id)
+            .then((nextParts) => {
+                if (active) {
+                    setParts(nextParts || []);
+                }
+            })
+            .catch((error) => console.error(error));
+        return () => {
+            active = false;
+        };
+    }, [media.id]);
+
+    useEffect(() => {
+        let active = true;
         const cachedEntry = getMediaDetailCacheEntry(media.id);
         const fallbackFiles = cachedEntry?.files?.length
             ? cachedEntry.files
@@ -1041,6 +1059,21 @@ const MediaDetail: React.FC<MediaDetailProps> = ({
         }
     };
 
+    const findPart = (filePath: string) => {
+        const key = filePath.replace(/\//g, '\\').toLowerCase();
+        return parts.find((part) => part.file_path.replace(/\//g, '\\').toLowerCase() === key);
+    };
+
+    // 选中的是别的分段时，用那一段自己的记录播放，进度各记各的；
+    // 播放队列里把本片换成那一段，上一部 / 下一部照常能切。
+    const resolvePlayTarget = (filePath: string) => {
+        const playID = findPart(filePath)?.id || detail.id;
+        const queue = playID === detail.id || !playQueue
+            ? playQueue
+            : { key: playQueue.key, load: () => playQueue.load().then((ids) => ids.map((id) => (id === detail.id ? playID : id))) };
+        return { playID, queue };
+    };
+
     const handlePlay = async () => {
         const targetPath = (currFilePath || detail.file_path || media.file_path || '').trim();
         if (!targetPath) {
@@ -1050,8 +1083,9 @@ const MediaDetail: React.FC<MediaDetailProps> = ({
 
         try {
             showMsg(`正在启动播放器：${targetPath.split(/[\\/]/).pop()}`, 'play');
-            registerPlayerQueue(detail.id, playQueue);
-            await PlayMedia(detail.id, targetPath);
+            const { playID, queue } = resolvePlayTarget(targetPath);
+            registerPlayerQueue(playID, queue);
+            await PlayMedia(playID, targetPath);
             await refreshDetail();
         } catch (error) {
             console.error(error);
@@ -1068,8 +1102,12 @@ const MediaDetail: React.FC<MediaDetailProps> = ({
 
         try {
             showMsg(`正在从头播放：${targetPath.split(/[\\/]/).pop()}`, 'play');
-            registerPlayerQueue(detail.id, playQueue);
-            await RestartMedia(detail.id, targetPath);
+            const { playID, queue } = resolvePlayTarget(targetPath);
+            registerPlayerQueue(playID, queue);
+            await RestartMedia(playID, targetPath);
+            if (playID !== detail.id) {
+                return;
+            }
             setDetail((currentDetail) => {
                 const nextDetail = {
                     ...currentDetail,
@@ -1636,7 +1674,10 @@ const MediaDetail: React.FC<MediaDetailProps> = ({
                                                         setShowFileMenu(false);
                                                     }}
                                                 >
-                                                    <span>{file.split(/[\\/]/).pop()}</span>
+                                                    <span>
+                                                        {findPart(file) && `第${findPart(file)?.order}段 · `}
+                                                        {file.split(/[\\/]/).pop()}
+                                                    </span>
                                                     {file === currFilePath && <Check size={12} />}
                                                 </button>
                                             ))}

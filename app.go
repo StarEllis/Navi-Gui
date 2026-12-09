@@ -295,6 +295,10 @@ func (a *App) startup(ctx context.Context) {
 	a.thumbnailWorker = service.NewThumbnailWorker(a.repos.Media, thumbSvc, thumbnailSettingsProvider, a.logger, wsHub)
 	// a.scanner.SetMatchRuleRepo(a.repos.MatchRule)
 
+	if err := a.regroupAllMediaParts(); err != nil {
+		a.logger.Warnf("regroup media parts failed: %v", err)
+	}
+
 	a.startPostStartupServices(thumbSvc, thumbnailSettingsProvider)
 	a.markStartupReady()
 
@@ -816,6 +820,11 @@ func (a *App) finishScanTask(lib *model.Library, task *scanTask, options service
 		)
 	}
 
+	if !shuttingDown && a.db != nil {
+		if err := a.regroupMediaParts(lib.ID); err != nil && a.logger != nil {
+			a.logger.Warnf("regroup media parts failed: library=%s err=%v", lib.ID, err)
+		}
+	}
 	if !shuttingDown && a.scanner != nil {
 		a.scanner.BroadcastScanTerminal(lib, options, result.Scanned, result.TotalTargets, result.Cleaned, scanErr)
 	}
@@ -1231,6 +1240,7 @@ func (a *App) buildMediaQuery(libraryID, sortBy, keyword, filterType, filterValu
 	if libraryID != "" {
 		query = query.Where("library_id = ?", libraryID)
 	}
+	query = query.Where(hiddenMediaPartCondition)
 	applyKeyword := true
 	if filterType == "actor" && strings.TrimSpace(keyword) != "" {
 		actorName := filterValue

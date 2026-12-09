@@ -238,6 +238,10 @@ export function GetMediaListIDs(arg1, arg2, arg3, arg4, arg5, arg6, arg7) {
   return window['go']['main']['App']['GetMediaListIDs'](arg1, arg2, arg3, arg4, arg5, arg6, arg7);
 }
 
+export function GetMediaParts(arg1) {
+  return window['go']['main']['App']['GetMediaParts'](arg1);
+}
+
 export function GetMediaPreviews(arg1) {
   return window['go']['main']['App']['GetMediaPreviews'](arg1);
 }

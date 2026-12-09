@@ -124,6 +124,8 @@ export function GetMediaListFiltered(arg1:string,arg2:number,arg3:number,arg4:st
 
 export function GetMediaListIDs(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string,arg6:string,arg7:main.UserFilter):Promise<Array<string>>;
 
+export function GetMediaParts(arg1:string):Promise<Array<main.MediaPart>>;
+
 export function GetMediaPreviews(arg1:string):Promise<Array<string>>;
 
 export function GetMediaResourceBackfill(arg1:string):Promise<main.MediaResourceBackfillTask>;
