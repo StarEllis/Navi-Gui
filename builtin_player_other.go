@@ -11,14 +11,6 @@ type builtinPlayer struct{}
 
 type builtinProgressFunc func(mediaID string, position, duration float64, completed bool, paused bool)
 
-type BuiltinPlayerStatus struct {
-	Active bool `json:"active"`
-}
-
-type BuiltinPlayerTrack struct {
-	ID int `json:"id"`
-}
-
 func builtinPlayerAvailable() bool { return false }
 
 func newBuiltinPlayer(context.Context, builtinProgressFunc) (*builtinPlayer, error) {

@@ -57,6 +57,41 @@ type BuiltinPlayerOpenResult struct {
 	Error   string  `json:"error"`
 }
 
+// BuiltinPlayerStatus is polled by the player overlay.
+type BuiltinPlayerStatus struct {
+	Active           bool    `json:"active"`
+	Session          uint64  `json:"session"`
+	MediaID          string  `json:"media_id"`
+	Title            string  `json:"title"`
+	Loaded           bool    `json:"loaded"`
+	Error            string  `json:"error"`
+	Position         float64 `json:"position"`
+	Duration         float64 `json:"duration"`
+	Paused           bool    `json:"paused"`
+	Volume           float64 `json:"volume"`
+	Muted            bool    `json:"muted"`
+	Speed            float64 `json:"speed"`
+	OpenMs           float64 `json:"open_ms"`
+	KeyframeSeeks    int     `json:"keyframe_seeks"`
+	KeyframeMedianMs float64 `json:"keyframe_median_ms"`
+	KeyframeP90Ms    float64 `json:"keyframe_p90_ms"`
+	ExactSeeks       int     `json:"exact_seeks"`
+	ExactWithin1s    int     `json:"exact_within_1s"`
+	ExactLastMs      float64 `json:"exact_last_ms"`
+	ExactMaxMs       float64 `json:"exact_max_ms"`
+}
+
+// BuiltinPlayerTrack is one audio or subtitle track of the current file.
+type BuiltinPlayerTrack struct {
+	ID       int    `json:"id"`
+	Type     string `json:"type"`
+	Title    string `json:"title"`
+	Lang     string `json:"lang"`
+	Codec    string `json:"codec"`
+	External bool   `json:"external"`
+	Selected bool   `json:"selected"`
+}
+
 // BuiltinPlayerOpen plays a film inside Navi from its resume point. A film that
 // can't be opened (offline drive, missing file) comes back with Error set so the
 // player stays open and the user can move on to the next one.
