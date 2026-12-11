@@ -358,6 +358,9 @@ func (a *App) startPostStartupServices(thumbSvc *service.ThumbnailService, thumb
 					a.logger.Warnf("post-startup maintenance failed: %v", err)
 				}
 			} else if a.artworkCache != nil {
+				if err := a.removeOrphanArtwork(a.ctx); err != nil && !errors.Is(err, context.Canceled) {
+					a.logger.Warnf("orphan artwork cleanup failed: %v", err)
+				}
 				if _, err := a.artworkCache.Maintain(a.ctx); err != nil && !errors.Is(err, context.Canceled) {
 					a.logger.Warnf("artwork cache maintenance failed: %v", err)
 				}
@@ -3520,6 +3523,31 @@ func (a *App) DeleteLibrary(libraryID string) (*DeleteLibraryResult, error) {
 		}, nil
 	}
 	return &DeleteLibraryResult{Deleted: true}, nil
+}
+
+// removeOrphanArtwork deletes cached images of media that are no longer in the
+// database. Soft-deleted rows still count as present, and any folder a poster
+// or backdrop path points into is kept.
+func (a *App) removeOrphanArtwork(ctx context.Context) error {
+	var rows []struct {
+		ID           string
+		PosterPath   string
+		BackdropPath string
+	}
+	if err := a.db.Unscoped().Model(&model.Media{}).Select("id, poster_path, backdrop_path").Scan(&rows).Error; err != nil {
+		return err
+	}
+	ids := make([]string, 0, len(rows))
+	keep := make([]string, 0, 2*len(rows))
+	for _, row := range rows {
+		ids = append(ids, row.ID)
+		keep = append(keep, row.PosterPath, row.BackdropPath)
+	}
+	result, err := a.artworkCache.RemoveOrphanMedia(ctx, ids, keep, 24*time.Hour)
+	if result.Files > 0 || result.Folders > 0 {
+		a.logger.Infof("removed orphan artwork: folders=%d files=%d bytes=%d", result.Folders, result.Files, result.Bytes)
+	}
+	return err
 }
 
 func (a *App) removeLibraryMediaCache(mediaID string) error {
