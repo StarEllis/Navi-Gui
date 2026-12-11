@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"navi-desktop/model"
 )
 
 const (
@@ -823,6 +825,102 @@ func (c *ArtworkCache) CleanupOldTemps(ctx context.Context, olderThan time.Durat
 	result.Completed = !result.Remaining
 	if result.Completed {
 		result.StopReason = "completed"
+	}
+	return result, nil
+}
+
+// OrphanCleanupResult reports what RemoveOrphanMedia deleted.
+type OrphanCleanupResult struct {
+	Folders int
+	Files   int
+	Bytes   int64
+}
+
+// RemoveOrphanMedia deletes the poster, fanart and preview folders of media
+// that no longer exist. Each folder is named after a media ID, so any folder
+// not matching liveMediaIDs is left over from deleted or re-scanned media.
+// Folders holding one of keepPaths are kept whatever their name. Loose files
+// directly in a role directory come from an older cache layout and are removed
+// too. Anything changed within minAge is kept: a running scan may have just
+// cached artwork for media it has not saved yet.
+func (c *ArtworkCache) RemoveOrphanMedia(ctx context.Context, liveMediaIDs, keepPaths []string, minAge time.Duration) (OrphanCleanupResult, error) {
+	var result OrphanCleanupResult
+	if err := c.rejectMaintenanceIfClosing(); err != nil {
+		return result, err
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	live := make(map[string]struct{}, len(liveMediaIDs))
+	for _, id := range liveMediaIDs {
+		live[c.mediaKey(&model.Media{ID: id})] = struct{}{}
+	}
+	for _, path := range keepPaths {
+		if rel, err := filepath.Rel(c.root, filepath.Clean(path)); err == nil {
+			if parts := strings.Split(rel, string(filepath.Separator)); len(parts) == 3 {
+				live[parts[1]] = struct{}{}
+			}
+		}
+	}
+	cutoff := time.Now().Add(-minAge)
+	for _, role := range []string{"poster", "fanart", "preview"} {
+		roleDir := c.roleDir(role)
+		folders, err := c.readDir(roleDir)
+		if err != nil {
+			if os.IsNotExist(err) {
+				continue
+			}
+			return result, err
+		}
+		for _, folder := range folders {
+			if err := ctx.Err(); err != nil {
+				return result, err
+			}
+			name := folder.Name()
+			if _, ok := live[name]; ok || strings.HasPrefix(name, ".") || strings.Contains(name, ".part") {
+				continue
+			}
+			info, err := folder.Info()
+			if err != nil || info.ModTime().After(cutoff) {
+				continue
+			}
+			dir := filepath.Join(roleDir, name)
+			if !folder.IsDir() {
+				removed, err := c.removeMediaPath(dir)
+				if err != nil {
+					return result, err
+				}
+				if removed {
+					result.Files++
+					result.Bytes += info.Size()
+				}
+				continue
+			}
+			files, err := c.readDir(dir)
+			if err != nil {
+				return result, err
+			}
+			for _, file := range files {
+				if file.IsDir() {
+					continue
+				}
+				fileInfo, infoErr := file.Info()
+				removed, err := c.removeMediaPath(filepath.Join(dir, file.Name()))
+				if err != nil {
+					return result, err
+				}
+				if removed {
+					result.Files++
+					if infoErr == nil {
+						result.Bytes += fileInfo.Size()
+					}
+				}
+			}
+			// Fails while a file is still being read; the next run finishes it.
+			if os.Remove(dir) == nil {
+				result.Folders++
+			}
+		}
 	}
 	return result, nil
 }
